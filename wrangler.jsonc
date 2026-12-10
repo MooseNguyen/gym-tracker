@@ -3,6 +3,8 @@
   "name": "gym-tracker",
   "compatibility_date": "2026-11-26",
   "workers_dev": true,
+  // `wrangler preview` (branch builds) refuses to run without this block.
+  "previews": {},
   // Static files only, no Worker script: the backend is Supabase.
   "assets": {
     "directory": "./dist",
