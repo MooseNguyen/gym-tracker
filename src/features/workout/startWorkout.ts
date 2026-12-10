@@ -1,6 +1,6 @@
-import type { Routine, Workout } from '../../types/db'
+import type { Routine } from '../../types/db'
 import type { Unit } from '../../shared/units'
-import { draftFromWorkout, newDraft, type WorkoutDraft } from './draft'
+import { newDraft, type WorkoutDraft } from './draft'
 import { setDraft } from './draftStore'
 
 /**
@@ -37,8 +37,4 @@ export function startRoutine(current: WorkoutDraft | null, r: Routine, unit: Uni
       })),
     }),
   )
-}
-
-export function editWorkout(current: WorkoutDraft | null, w: Workout, unit: Unit) {
-  return replaceDraft(current, draftFromWorkout(w, unit))
 }

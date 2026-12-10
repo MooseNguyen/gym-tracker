@@ -572,7 +572,7 @@ test.describe('history', () => {
     await mockSupabase(page, { workouts: [workout] })
     await page.goto('/history')
 
-    const card = page.getByRole('link', { name: /Push day/ })
+    const card = page.locator('.history-card').filter({ hasText: 'Push day' })
     // Warm-ups are not counted: 3 working sets, 80×8 + 80×6 = 1,120 kg.
     await expect(card.locator('.history-stats')).toContainText('52 min')
     await expect(card.locator('.history-stats')).toContainText('3')
@@ -605,7 +605,7 @@ test.describe('history', () => {
       ],
     })
     await page.goto('/history')
-    const card = page.getByRole('link', { name: /Push day/ })
+    const card = page.locator('.history-card').filter({ hasText: 'Push day' })
     await expect(card.locator('.pr-badge')).toHaveText('🏆 2 PRs')
 
     await card.click()
@@ -626,7 +626,7 @@ test.describe('history', () => {
     await mockSupabase(page, { workouts: [workout] })
     await page.route('**/rest/v1/rpc/workout_prs', (r) => r.fulfill({ status: 500, json: {} }))
     await page.goto('/history')
-    const card = page.getByRole('link', { name: /Push day/ })
+    const card = page.locator('.history-card').filter({ hasText: 'Push day' })
     await expect(card).toContainText('2 × Bench Press')
     await expect(card.locator('.pr-badge')).toHaveCount(0)
   })

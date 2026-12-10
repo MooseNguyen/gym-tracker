@@ -68,5 +68,5 @@ test('another tab clears the error screen', async ({ page }) => {
     .getByRole('link', { name: 'History' })
     .click()
   await expect(page.getByRole('alert')).toHaveCount(0)
-  await expect(page.getByText('Leg day')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Leg day' })).toBeVisible()
 })
