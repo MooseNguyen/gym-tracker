@@ -3,7 +3,7 @@ import { NetworkError } from './unwrap'
 
 /**
  * Error reporting to Sentry. Off unless VITE_SENTRY_DSN is set (production
- * and preview on Vercel), so local dev, CI and forks send nothing. The DSN is
+ * and preview on Cloudflare), so local dev, CI and forks send nothing. The DSN is
  * public by design, like the Supabase anon key: it can only send events.
  *
  * Sent: the error and its stack, the browser, the page path, recent requests'

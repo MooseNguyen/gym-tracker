@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gym-tracker",
+  "compatibility_date": "2026-11-26",
+  "workers_dev": true,
+  // Static files only, no Worker script: the backend is Supabase.
+  "assets": {
+    "directory": "./dist",
+    // Any other path gets index.html, so deep links like /history/:id work.
+    "not_found_handling": "single-page-application",
+  },
+}
