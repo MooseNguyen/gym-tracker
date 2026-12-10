@@ -33,7 +33,7 @@ Installable on iPhone as a PWA.
    - "Confirm email" **off**: you are signed in right after creating the account. Fine for a personal app.
    - The default email templates work as they are; no custom SMTP needed.
 4. **Authentication → URL Configuration**:
-   - **Site URL**: your deployed URL, for example `https://gym-tracker.vercel.app`.
+   - **Site URL**: your deployed URL, for example `https://gym-tracker.<account>.workers.dev`.
    - **Redirect URLs**: add `https://<your-domain>/reset-password` and `http://localhost:5173/reset-password`, otherwise the reset-password link is rejected.
 5. Once your own account exists: **Authentication → Sign In / Providers → turn off "Allow new users to sign up"**.
    The URL is public, so anyone could otherwise create an account. RLS keeps your data private either way.
@@ -50,10 +50,20 @@ npm install
 npm run dev
 ```
 
-### 3. Deploy (Vercel)
+### 3. Deploy (Cloudflare Workers)
 
-Import the repo in Vercel, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as environment variables, and deploy.
-`vercel.json` rewrites every path to `index.html` so deep links like `/history/:id` work.
+The app is static files on [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/), with no Worker script; [`wrangler.jsonc`](wrangler.jsonc) configures it and sends unknown paths to `index.html` so deep links like `/history/:id` work.
+Workers Builds deploys every push to `main`, and gives each other branch its own preview URL.
+
+1. Cloudflare dashboard → **Workers & Pages → Create → Import a repository**. Name the Worker `gym-tracker`, the same as in `wrangler.jsonc`.
+2. Build command `npm run build`, deploy command `npx wrangler deploy`, preview command `npx wrangler preview`. The Node version comes from `.nvmrc`.
+3. **Settings → Build → Build variables and secrets**: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Vite embeds them while building, so the Worker's _runtime_ variables have no effect, and a change needs a new build.
+
+Choose the URL once: sign-ins, the workout in progress and rest alerts belong to it, so changing it later means installing the app again on every phone.
+
+To check the production build locally: `npm run build`, then `npx wrangler dev`.
+
+> **No long-lived cache for `/assets/*`, on purpose.** A missing file there is answered with `index.html` and status 200, so an `immutable` rule could make a browser keep that HTML as a script for a year. The service worker already precaches the app's scripts and styles.
 
 #### Error reporting (optional, Sentry)
 
@@ -61,7 +71,7 @@ Without these variables the app sends nothing; with them, crashes and failed req
 
 1. Create a Sentry project (platform **React**). In its settings, turn on **Security & Privacy → Prevent Storing of IP Addresses**.
 2. Create an **Organization Auth Token** (Settings → Auth Tokens). It is only used to upload source maps.
-3. In Vercel → Settings → Environment Variables, for **Production** and **Preview**:
+3. In Cloudflare → the Worker → **Settings → Build → Build variables and secrets**:
 
 | Variable            | Value                                | Secret?                                                                         |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
@@ -70,7 +80,7 @@ Without these variables the app sends nothing; with them, crashes and failed req
 | `SENTRY_ORG`        | Your organization slug               | No                                                                              |
 | `SENTRY_PROJECT`    | The project slug                     | No                                                                              |
 
-4. Redeploy. New issues are emailed to you by default (Alerts in Sentry).
+4. Run a new build. New issues are emailed to you by default (Alerts in Sentry).
 
 **What is sent:** the error and its stack, browser and OS, the page path, URLs of recent requests (without query strings), the account's UUID, and the release (build id) and environment (production / preview).
 **Not sent:** email, IP address, request or response bodies (workouts), headers (the session token), cookies, or anything in localStorage ([`monitoring.ts`](src/lib/monitoring.ts)).
@@ -104,7 +114,7 @@ Without these steps the Me sheet shows alerts as unavailable and nothing is sent
    select vault.create_secret('<the cron secret>', 'rest_alerts_secret');
    ```
 
-5. In Vercel → Environment Variables (Production and Preview): `VITE_VAPID_PUBLIC_KEY` = the public key (not a secret: it is in the bundle by design). Redeploy.
+5. In Cloudflare → the Worker → **Settings → Build → Build variables and secrets**: `VITE_VAPID_PUBLIC_KEY` = the public key (not a secret: it is in the bundle by design). Run a new build.
 
 To rotate the cron secret, change it in both places (`secrets set` and `vault.update_secret`). Changing the VAPID keys invalidates every subscription: each phone has to turn alerts off and on again.
 Check it works: Database → Cron → `send-due-rest-alerts` runs every 5 s; Edge Functions → `rest-alerts` → Logs shows `{"sent":1,...}` after a rest.
@@ -163,11 +173,12 @@ The PR checks retry a failed test once, so a flaky test passes there; this run f
 
 `npm audit --omit=dev` (what ships to phones) must stay at **0**. The rest is build and lint tooling; what is left, checked on 2026-11-15, is accepted for now:
 
-| Finding                                           | Pulled in by                                                 | Why it is accepted                                                                                                                   |
-| ------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `glob`, `minimatch` (moderate), `deepmerge` (low) | `vite-plugin-pwa` → `workbox-build`                          | Build only, on this repo's own patterns. No fix: `npm audit` suggests a downgrade, and workbox-build 7.4.1 (latest) still uses them. |
-| `minimatch` (moderate)                            | `typescript-eslint` → `@typescript-eslint/typescript-estree` | Lint only, on our own globs. Its latest (8.72.2) still asks for `minimatch@^10`; the fix is in 11.                                   |
-| `glob` → `minimatch` (moderate)                   | `@sentry/vite-plugin` 11.10.0                                | Build only. Fixed in 11.12.0 (2026-11-10): move it and `@sentry/react` to 11.12 together once that release is two weeks old.         |
+| Finding                                           | Pulled in by                                                 | Why it is accepted                                                                                                                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `glob`, `minimatch` (moderate), `deepmerge` (low) | `vite-plugin-pwa` → `workbox-build`                          | Build only, on this repo's own patterns. No fix: `npm audit` suggests a downgrade, and workbox-build 7.4.1 (latest) still uses them.                                    |
+| `minimatch` (moderate)                            | `typescript-eslint` → `@typescript-eslint/typescript-estree` | Lint only, on our own globs. Its latest (8.72.2) still asks for `minimatch@^10`; the fix is in 11.                                                                      |
+| `glob` → `minimatch` (moderate)                   | `@sentry/vite-plugin` 11.10.0                                | Build only. Fixed in 11.12.0 (2026-11-10): move it and `@sentry/react` to 11.12 together once that release is two weeks old.                                            |
+| `ws` (high)                                       | `wrangler` → `miniflare`                                     | `wrangler dev` on your own machine only, never deployed. Fixed in newer Wrangler (4.172.1 uses a patched `ws`): move to it once it is two weeks old (after 2026-12-22). |
 
 Re-check with `npm audit` when updating any of these.
 

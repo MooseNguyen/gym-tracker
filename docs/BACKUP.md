@@ -4,12 +4,12 @@ The Supabase project is on the free plan, which keeps **no backups we can
 restore**. This is our own: a monthly copy of everything that isn't in git,
 made from this machine, and a tested way back.
 
-| In the backup                                                       | Not in it (and where it lives instead)                                   |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Every `public` table: workouts, sets, routines, folders, exercises… | Schema, functions, policies: `supabase/migrations` (git)                 |
-| `auth.users` + `auth.identities`: password hashes, the admin role   | Sessions: everyone signs in again after a restore                        |
-| Admin-uploaded photos (`exercise-images` bucket)                    | RepDB photos: `public/exercises` (git)                                   |
-| Row counts of that day (`counts.txt`), to check a restore           | Auth settings, Vercel env vars: copied by hand (README, Setup steps 3–5) |
+| In the backup                                                       | Not in it (and where it lives instead)                                 |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Every `public` table: workouts, sets, routines, folders, exercises… | Schema, functions, policies: `supabase/migrations` (git)               |
+| `auth.users` + `auth.identities`: password hashes, the admin role   | Sessions: everyone signs in again after a restore                      |
+| Admin-uploaded photos (`exercise-images` bucket)                    | RepDB photos: `public/exercises` (git)                                 |
+| Row counts of that day (`counts.txt`), to check a restore           | Auth settings, Cloudflare build variables: by hand (README, Setup 3–5) |
 
 A backup folder holds **password hashes and every workout**: treat it like a
 password file.
@@ -94,6 +94,6 @@ add a migration for the difference, push it, rerun.
 5. **For a test**: sign in to the new project once (any local build with its
    URL and anon key in `.env.local`), then delete the project and
    `.env.restore`.
-   **For real**: auth settings by hand (README, Setup steps 3–5), then Vercel
-   → `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` → redeploy, and the same
-   in `.env.local`.
+   **For real**: auth settings by hand (README, Setup steps 3–5), then the
+   Cloudflare build variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` →
+   redeploy, and the same in `.env.local`.

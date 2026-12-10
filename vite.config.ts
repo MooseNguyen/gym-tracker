@@ -9,17 +9,20 @@ import { sentryVitePlugin } from '@sentry/vite-plugin'
 const buildId = Date.now().toString(36)
 
 export default defineConfig(({ mode }) => {
-  // Every variable, prefixed or not, from the environment (Vercel) and .env
+  // Every variable, prefixed or not, from the environment (Workers Builds) and .env
   // files: loadEnv instead of process.env, so no Node types are needed.
   const env = loadEnv(mode, '.', '')
-  // Build-time secret (Vercel only, never VITE_-prefixed, so never in the
-  // bundle). Without it, nothing is uploaded and no source maps are made.
+  // Build-time secret (Workers Builds only, never VITE_-prefixed, so never in
+  // the bundle). Without it, nothing is uploaded and no source maps are made.
   const sentryAuthToken = env.SENTRY_AUTH_TOKEN
+  // Set by Cloudflare Workers Builds only, so any other build is local.
+  const branch = env.WORKERS_CI_BRANCH
+  const appEnv = !branch ? 'local' : branch === 'main' ? 'production' : 'preview'
 
   return {
     define: {
       __BUILD_ID__: JSON.stringify(buildId),
-      __APP_ENV__: JSON.stringify(env.VERCEL_ENV || 'local'),
+      __APP_ENV__: JSON.stringify(appEnv),
     },
     build: {
       // 'hidden': no sourceMappingURL comment in the files, and the maps are
