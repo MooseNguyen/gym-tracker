@@ -471,6 +471,41 @@ export function clearDuration(d: WorkoutDraft): WorkoutDraft {
   return d.mode === 'new' ? { ...d, endedAt: null } : d
 }
 
+// ---------------------------------------------------------------------------
+// Start of a saved workout, edited through an <input type="datetime-local">.
+// ---------------------------------------------------------------------------
+
+/** An instant as the input's value: local time, to the minute ("2026-03-05T07:04"). */
+export function toLocalInput(iso: string): string {
+  const d = new Date(iso)
+  const pad = (n: number, length = 2) => String(n).padStart(length, '0')
+  const date = `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return `${date}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** Earliest start accepted: typing a year digit by digit passes through "0002". */
+export const MIN_START = '2000-01-01T00:00'
+
+/** Why the input's value can't be the start, or null when it can. */
+export function startProblem(d: WorkoutDraft, value: string, now: number): string | null {
+  const start = Date.parse(value)
+  if (Number.isNaN(start) || start < Date.parse(MIN_START)) return 'Pick a date and time.'
+  if (start + durationSeconds(d, now) * 1000 > now)
+    return 'Pick an earlier time: the workout would end in the future.'
+  return null
+}
+
+/** Moves a saved workout to a new start (an input value); the end follows, so the duration stays. */
+export function moveStart(d: WorkoutDraft, value: string): WorkoutDraft {
+  const start = Date.parse(value)
+  const delta = start - Date.parse(d.startedAt)
+  return {
+    ...d,
+    startedAt: new Date(start).toISOString(),
+    endedAt: d.endedAt && new Date(Date.parse(d.endedAt) + delta).toISOString(),
+  }
+}
+
 export function completedSetCount(d: WorkoutDraft): number {
   return d.exercises.reduce((n, e) => n + e.sets.filter((s) => s.completed).length, 0)
 }

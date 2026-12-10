@@ -6,7 +6,10 @@ import {
   clearDuration,
   durationSeconds,
   maxDurationSeconds,
+  moveStart,
   setDuration,
+  startProblem,
+  toLocalInput,
   completedVolume,
   draftFromWorkout,
   startCountdown,
@@ -534,5 +537,41 @@ describe('duration set by hand', () => {
   it('at most the time since the start, and never over 24 h', () => {
     expect(maxDurationSeconds(running(), at(0, 45))).toBe(45 * 60)
     expect(maxDurationSeconds(running(), at(30))).toBe(24 * 3600)
+  })
+})
+
+describe('moving the start of a saved workout', () => {
+  const saved = (): WorkoutDraft => ({
+    ...draftWith(bench),
+    mode: 'edit',
+    startedAt: '2026-01-01T10:00:20.000Z',
+    endedAt: '2026-01-01T11:30:20.000Z',
+  })
+  const now = Date.parse('2026-01-10T12:00:00Z')
+
+  it('moves the end along, so the duration stays', () => {
+    const moved = moveStart(saved(), toLocalInput('2025-12-30T18:15:00.000Z'))
+    expect(moved.startedAt).toBe('2025-12-30T18:15:00.000Z')
+    expect(moved.endedAt).toBe('2025-12-30T19:45:00.000Z')
+    expect(durationSeconds(moved, now)).toBe(90 * 60)
+  })
+
+  it('reads and writes the input in local time, to the minute', () => {
+    const local = new Date(2026, 2, 5, 7, 4, 30)
+    expect(toLocalInput(local.toISOString())).toBe('2026-03-05T07:04')
+    expect(moveStart(saved(), '2026-03-05T07:04').startedAt).toBe(
+      new Date(2026, 2, 5, 7, 4).toISOString(),
+    )
+  })
+
+  it('refuses an empty or half-typed date', () => {
+    expect(startProblem(saved(), '', now)).toMatch(/Pick a date/)
+    expect(startProblem(saved(), '0002-01-01T10:00', now)).toMatch(/Pick a date/)
+  })
+
+  it('refuses a start that would put the end in the future', () => {
+    const at = (iso: string) => startProblem(saved(), toLocalInput(iso), now)
+    expect(at('2026-01-10T10:30:00Z')).toBeNull() // ends exactly now
+    expect(at('2026-01-10T10:31:00Z')).toMatch(/future/)
   })
 })

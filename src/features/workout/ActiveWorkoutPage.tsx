@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ExercisePicker } from '../exercises/ExercisePicker'
 import { CardNote, ExerciseNoteSheet } from '../exercises/ExerciseNote'
@@ -32,14 +32,18 @@ import {
   draftUnit,
   durationSeconds,
   MAX_REPS,
+  MIN_START,
+  moveStart,
   parseNumber,
   removeExercise,
   removeSet,
   reorderExercises,
   replaceExercise,
   requiredField,
+  startProblem,
   toSavePayload,
   toggleSetComplete,
+  toLocalInput,
   tooLargeCompletedSets,
   tooLargeField,
   updateExercise,
@@ -86,6 +90,9 @@ export function ActiveWorkoutPage() {
   const [reordering, setReordering] = useState(false)
   const [timerOpen, setTimerOpen] = useState(false)
   const [durationOpen, setDurationOpen] = useState(false)
+  // Editing: a start typed but not valid, so not in the draft. null = none.
+  const [badStart, setBadStart] = useState<string | null>(null)
+  const startId = useId()
   const isNew = draft?.mode === 'new'
   const now = useNow(1000, isNew)
   const stopwatch = draft?.stopwatch ?? STOPPED
@@ -153,6 +160,10 @@ export function ActiveWorkoutPage() {
 
   async function finish() {
     if (!draft) return
+    if (badStart != null) {
+      document.getElementById(startId)?.focus() // the field says what is wrong
+      return
+    }
     if (completed === 0) {
       setFinishHint(true)
       return
@@ -362,6 +373,22 @@ export function ActiveWorkoutPage() {
         <p role="alert" className="error">
           Tick at least one set before finishing, or discard the workout.
         </p>
+      )}
+
+      {!isNew && (
+        <StartField
+          id={startId}
+          draft={draft}
+          badValue={badStart}
+          onChange={(value) => {
+            if (startProblem(draft, value, Date.now())) {
+              setBadStart(value)
+              return
+            }
+            setBadStart(null)
+            setDraft((d) => moveStart(d, value))
+          }}
+        />
       )}
 
       {previous.error && (
@@ -890,6 +917,48 @@ function SuggestionLine({
       >
         Apply
       </button>
+    </div>
+  )
+}
+
+/** When a saved workout started; its end moves along (see moveStart). */
+function StartField({
+  id,
+  draft,
+  badValue,
+  onChange,
+}: {
+  id: string
+  draft: WorkoutDraft
+  /** What was typed, while it can't be used. */
+  badValue: string | null
+  onChange: (value: string) => void
+}) {
+  const now = Date.now()
+  const problem = badValue == null ? null : startProblem(draft, badValue, now)
+  const latest = new Date(now - durationSeconds(draft, now) * 1000).toISOString()
+  const errorId = `${id}-error`
+
+  return (
+    <div className="card">
+      <label className="field">
+        <span>Started</span>
+        <input
+          id={id}
+          type="datetime-local"
+          value={badValue ?? toLocalInput(draft.startedAt)}
+          min={MIN_START}
+          max={toLocalInput(latest)}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={problem != null}
+          aria-describedby={problem ? errorId : undefined}
+        />
+      </label>
+      {problem && (
+        <p id={errorId} role="alert" className="error small-text">
+          {problem}
+        </p>
+      )}
     </div>
   )
 }

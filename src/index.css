@@ -219,6 +219,8 @@ textarea:focus {
 }
 .app.has-livebar {
   --livebar-space: calc(var(--livebar-h) + 8px);
+  /* Again here: :root's was computed there, without the bar. */
+  --tabbar-space: calc(var(--tabbar-h) + var(--tabbar-bottom) + var(--livebar-space));
 }
 .page {
   max-width: 640px;
@@ -1611,11 +1613,54 @@ button.link {
    History card and workout detail
    ========================================================================== */
 .history-card {
-  gap: 12px;
+  position: relative;
+  padding: 6px 8px 6px 14px;
+}
+.history-fold {
+  align-self: flex-end;
+}
+.history-card .disclosure-toggle {
+  flex: none;
+  width: 32px;
+}
+.history-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 8px;
 }
 .history-name {
   font-family: var(--font-display);
   font-size: 1.25rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+/* The link covers the card, so a tap anywhere opens the workout... */
+.history-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-card);
+}
+.history-name:focus-visible {
+  outline: none;
+}
+.history-name:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* ...except on its buttons, which sit above the link. */
+.history-card .disclosure-toggle,
+.history-card .icon-btn {
+  position: relative;
+  z-index: 1;
+}
+.history-body {
+  padding: 6px 6px 8px 0;
 }
 .history-stats,
 .detail-stats {

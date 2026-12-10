@@ -72,7 +72,7 @@ test('an lb account lifts in lb and the database still gets kg', async ({ page }
 test('switching to lb is saved to the account and History follows', async ({ page }) => {
   const api = await mockSupabase(page, { workouts: [pushDay] })
   await page.goto('/history')
-  const card = page.getByRole('link', { name: /Push, heavy/ })
+  const card = page.locator('.history-card').filter({ hasText: 'Push, heavy' })
   await expect(card).toContainText('best 100 kg × 5')
 
   const me = await openMe(page)

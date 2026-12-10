@@ -1,17 +1,16 @@
 import { Link, useNavigate, useParams } from 'react-router'
 import { estimate1RM } from '../../shared/calc'
-import { useConfirm } from '../../shared/ui/confirmContext'
 import { ExerciseThumb } from '../../shared/ui/ExerciseThumb'
 import { QueryState } from '../../shared/ui/QueryState'
 import { muscleLabel, type SetRow, type Workout, type WorkoutExerciseRow } from '../../types/db'
-import { useDraft } from '../workout/draftStore'
-import { editWorkout } from '../workout/startWorkout'
-import { useDeleteWorkout, useWorkout, useWorkoutPrs, type WorkoutPr } from './api'
+import { useEditWorkout } from '../workout/useEditWorkout'
+import { useWorkout, useWorkoutPrs, type WorkoutPr } from './api'
 import { PrBadge } from './PrBadge'
 import { formatDate, formatSetValues, formatTime } from './format'
 import { formatAmount, fromKgOrNull } from '../../shared/units'
 import { useUnit } from '../settings/api'
 import { exerciseSummary, setsPerMuscle, workoutStats } from './summary'
+import { useRemoveWorkout } from './useRemoveWorkout'
 
 export function WorkoutDetailPage() {
   const { id } = useParams()
@@ -29,10 +28,9 @@ export function WorkoutDetailPage() {
 function WorkoutDetail({ w }: { w: Workout }) {
   const prs = useWorkoutPrs([w.id]).data ?? []
   const prBySet = new Map(prs.map((p) => [p.set_id, p]))
-  const del = useDeleteWorkout()
-  const draft = useDraft()
+  const removal = useRemoveWorkout()
+  const edit = useEditWorkout()
   const navigate = useNavigate()
-  const confirm = useConfirm()
   const unit = useUnit()
   const stats = workoutStats(w, unit)
   const muscles = setsPerMuscle(w)
@@ -92,31 +90,20 @@ function WorkoutDetail({ w }: { w: Workout }) {
         <ExerciseBlock key={we.id} we={we} prBySet={prBySet} />
       ))}
 
-      {del.error && (
+      {removal.error && (
         <p role="alert" className="error">
-          {del.error.message}
+          {removal.error.message}
         </p>
       )}
       <div className="row">
         <button
           className="btn danger"
-          disabled={del.isPending}
-          onClick={async () => {
-            const ok = await confirm({
-              title: 'Delete this workout?',
-              message: 'It is removed permanently, with all its sets.',
-              confirmLabel: 'Delete',
-              danger: true,
-            })
-            if (ok) del.mutate(w.id, { onSuccess: () => navigate('/history', { replace: true }) })
-          }}
+          disabled={removal.isPending}
+          onClick={() => removal.remove(w.id, () => navigate('/history', { replace: true }))}
         >
           Delete
         </button>
-        <button
-          className="btn primary grow"
-          onClick={() => editWorkout(draft, w, unit) && navigate('/workout')}
-        >
+        <button className="btn primary grow" onClick={() => edit(w)}>
           Edit
         </button>
       </div>
